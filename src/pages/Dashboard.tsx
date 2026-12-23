@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Area, AreaChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowRight, ArrowUp, Play, BarChart3, CheckCircle2, CircleAlert, MessageSquareText, Radio, Satellite, Trophy } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useNow, useRepo } from '../hooks/useData'
@@ -73,6 +73,78 @@ const ViewLink = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link to={to} className="flex items-center gap-1 text-[13px] font-semibold text-brand-600 hover:underline">{children} <ArrowRight className="size-3.5" /></Link>
 )
 
+/** Counts smoothly from the previous value to `target`. */
+function useCountUp(target: number, ms = 900): number {
+  const [v, setV] = useState(0)
+  const from = useRef(0)
+  useEffect(() => {
+    const start = performance.now(), a = from.current
+    let raf = 0
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / ms)
+      const val = a + (target - a) * (1 - Math.pow(1 - k, 3))
+      from.current = val; setV(val)
+      if (k < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [target, ms])
+  return Math.round(v)
+}
+
+/** Animated online/offline ring: arcs sweep in, numbers count up, hover highlights a segment. */
+function Donut({ online, offline }: { online: number; offline: number }) {
+  const total = online + offline
+  const [ready, setReady] = useState(false)
+  const [hot, setHot] = useState<'on' | 'off' | null>(null)
+  useEffect(() => { const id = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(id) }, [])
+  const R = 50, C = 2 * Math.PI * R
+  const gap = online && offline ? 3 : 0
+  const onLen = total ? (online / total) * C : 0
+  const offLen = C - onLen
+  const onPct = total ? Math.round((online / total) * 100) : 0
+  const shownPct = useCountUp(hot === 'off' ? 100 - onPct : onPct, 600)
+  const shownOn = useCountUp(online)
+  const shownOff = useCountUp(offline)
+  const arc = (len: number, offset: number, color: string, id: 'on' | 'off', delay: string) => (
+    <circle cx="60" cy="60" r={R} fill="none" stroke={color} strokeDasharray={`${ready ? Math.max(0, len - gap) : 0} ${C}`} strokeDashoffset={-offset}
+      strokeWidth={hot === id ? 17 : 14} opacity={hot && hot !== id ? 0.35 : 1} transform="rotate(-90 60 60)"
+      style={{ transition: `stroke-dasharray 1.1s cubic-bezier(.3,.7,.2,1) ${delay}, stroke-width .2s, opacity .2s`, cursor: 'pointer', filter: id === 'on' ? 'drop-shadow(0 0 5px rgba(34,197,94,.45))' : undefined }}
+      onMouseEnter={() => setHot(id)} onMouseLeave={() => setHot(null)} />
+  )
+  const rows = [
+    { id: 'on' as const, name: 'Online', n: shownOn, color: '#22c55e' },
+    { id: 'off' as const, name: 'Offline', n: shownOff, color: '#ef4444' },
+  ]
+  return (
+    <div className="flex flex-1 flex-wrap items-center justify-center gap-x-8 gap-y-3">
+      <div className="relative size-[150px] 2xl:size-[170px]" role="img" aria-label={`${online} of ${total} devices online`}>
+        <svg viewBox="0 0 120 120" className="size-full overflow-visible">
+          <circle cx="60" cy="60" r={R} fill="none" stroke="#eef2f7" strokeWidth="14" />
+          {arc(onLen, 0, '#22c55e', 'on', '0s')}
+          {offLen > 0 && arc(offLen, onLen, '#ef4444', 'off', '.5s')}
+        </svg>
+        <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+          <p className="font-display text-[26px] font-extrabold leading-none tabular-nums text-navy-900">{shownPct}%</p>
+          <p className="mt-1 text-[13px] font-medium text-slate-600">{hot === 'off' ? 'Offline' : 'Online'}</p>
+        </div>
+      </div>
+      <ul className="space-y-2 text-[14.5px]">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <button type="button" onMouseEnter={() => setHot(r.id)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(r.id)} onBlur={() => setHot(null)}
+              className={cn('flex w-full items-center gap-3 rounded-lg px-2 py-1 text-left transition', hot === r.id ? 'bg-slate-100' : 'hover:bg-slate-50')}>
+              <span className={cn('size-3 rounded-full', r.id === 'on' && online > 0 && 'pulse-dot')} style={{ background: r.color }} />
+              <span className="w-14 text-slate-700">{r.name}</span>
+              <span className="font-semibold tabular-nums text-navy-900">{r.n}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default function Dashboard() {
   const { user } = useApp()
   const now = useNow(1000)
@@ -134,7 +206,6 @@ export default function Dashboard() {
   const top = s.staffPerf.slice(0, 5)
   const todayKey = dayKey(new Date(now).toISOString())
   const gwToday = db.sms.filter((t) => t.sendStatus === 'submitted' && dayKey(t.updatedAt) === todayKey).length
-  const donut = [{ name: 'Online', value: s.online, color: '#22c55e' }, { name: 'Offline', value: s.offline, color: '#ef4444' }]
 
   return (
     <div className="flex h-full flex-col gap-4">
@@ -192,26 +263,7 @@ export default function Dashboard() {
         <Panel title="Device Status" icon={<Radio />}>
           {s.devices === 0 ? <EmptyState title="No devices" /> : (
             <div className="flex min-h-0 flex-1 flex-col justify-between gap-3">
-              <div className="flex flex-1 flex-wrap items-center justify-center gap-x-8 gap-y-3">
-                <div className="relative size-[150px] 2xl:size-[170px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={donut} dataKey="value" innerRadius="68%" outerRadius="100%" startAngle={90} endAngle={-270} paddingAngle={s.offline && s.online ? 2 : 0} stroke="none">
-                        {donut.map((d) => <Cell key={d.name} fill={d.color} />)}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-                    <p className="font-display text-[26px] font-extrabold leading-none text-navy-900">{onlinePct}%</p>
-                    <p className="mt-1 text-[13px] font-medium text-slate-600">Online</p>
-                  </div>
-                </div>
-                <ul className="space-y-2.5 text-[14.5px]">
-                  {donut.map((d) => (
-                    <li key={d.name} className="flex items-center gap-3"><span className="size-3 rounded-full" style={{ background: d.color }} /><span className="w-14 text-slate-700">{d.name}</span><span className="font-semibold text-navy-900">{d.value}</span></li>
-                  ))}
-                </ul>
-              </div>
+              <Donut online={s.online} offline={s.offline} />
               <div className={cn('flex shrink-0 items-center gap-3 rounded-xl px-4 py-2.5 text-[13px] font-medium', onlinePct >= 80 ? 'bg-emerald-50 text-slate-700' : 'bg-amber-50 text-amber-800')}>
                 {onlinePct >= 80 ? <CheckCircle2 className="size-5 shrink-0 fill-emerald-500 text-white" /> : <CircleAlert className="size-5 shrink-0 fill-amber-500 text-white" />}
                 {onlinePct >= 80 ? 'Excellent! Most devices are online and active.' : 'Several devices are offline. Check their SIM and power.'}
