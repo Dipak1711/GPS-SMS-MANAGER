@@ -105,3 +105,6 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 @keyframes fp-bar { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 .fp-fade { animation: fp-fade .5s ease both }
 .fp-dashed { background: repeating-linear-gradient(to bottom, #93b0fa 0 5px, transparent 5px 10px); background-size: 2px 16px; animation: fp-dash .8s linear infinite }
+
+.emb-arc { animation: embArc 2.2s ease-in-out infinite; }
+@keyframes embArc { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
