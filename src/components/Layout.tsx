@@ -123,19 +123,18 @@ export function Layout() {
           <p className="text-[10px] uppercase tracking-[0.14em] text-slate-400">Gateway Console</p>
         </div>
       </div>
-      <nav className="nav-scroll flex-1 overflow-y-auto px-3 py-4">
+      <nav className="nav-scroll flex-1 overflow-y-auto px-3 py-3">
         {groups.map((g) => {
           const items = g.items.filter((i) => i.show)
           if (!items.length) return null
           return (
-            <div key={g.title} className="mb-5">
-              <p className="mb-2 px-3 text-[10.5px] font-bold uppercase tracking-[0.12em] text-slate-500">{g.title}</p>
+            <div key={g.title} className="mb-2 border-b border-white/[0.07] pb-2 last:mb-0 last:border-0 last:pb-0">
               {items.map((i) => (
                 <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={() => setOpen(false)}
-                  className={({ isActive }) => cn('group mb-1 flex items-center gap-3 rounded-xl px-2.5 py-2 text-[13px] transition-all duration-200',
+                  className={({ isActive }) => cn('group mb-0.5 flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-[13px] transition-all duration-200',
                     isActive ? 'bg-gradient-to-r from-brand-600 to-brand-500 font-semibold text-white shadow-[0_10px_22px_-10px_rgba(58,103,242,.9)]' : 'font-medium text-slate-300 hover:translate-x-0.5 hover:bg-white/[0.06] hover:text-white')}>
                   {({ isActive }) => (<>
-                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg transition', isActive ? 'bg-white/20' : 'bg-white/[0.07] group-hover:bg-white/10')}><i.icon className="h-4 w-4" /></span>
+                    <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg transition', isActive ? 'bg-white/20' : 'bg-white/[0.07] group-hover:bg-white/10')}><i.icon className="h-4 w-4" /></span>
                     <span className="flex-1 truncate">{i.label}</span>
                     {!!i.badge && <span className={cn('grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10.5px] font-bold', isActive ? 'bg-white/25 text-white' : 'bg-gold-500 text-navy-950')}>{i.badge}</span>}
                   </>)}
@@ -146,11 +145,11 @@ export function Layout() {
         })}
       </nav>
       <div className="border-t border-white/10 p-3">
-        <a href={`mailto:${supportMail}?subject=GPS%20SMS%20Manager%20support`} className="mb-2.5 flex items-center gap-3 rounded-xl bg-gradient-to-r from-brand-700 to-brand-600 px-3.5 py-3 text-white shadow-lg shadow-brand-900/30 transition hover:brightness-110">
+        <a href={`mailto:${supportMail}?subject=GPS%20SMS%20Manager%20support`} className="mb-2 flex items-center gap-3 rounded-xl bg-gradient-to-r from-brand-700 to-brand-600 px-3.5 py-2.5 text-white shadow-lg shadow-brand-900/30 transition hover:brightness-110">
           <Headset className="size-7 shrink-0" />
           <span className="leading-tight"><span className="block text-[14px] font-bold">Need Help?</span><span className="block text-[12px] text-white/80">Contact Support</span></span>
         </a>
-        <button onClick={() => { nav('/profile'); setOpen(false) }} className="flex w-full items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-2.5 text-left transition hover:bg-white/10">
+        <button onClick={() => { nav('/profile'); setOpen(false) }} className="flex w-full items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-2 text-left transition hover:bg-white/10">
           <Avatar name={user.name} size={36} />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[13px] font-semibold text-white">{user.name}</span>
@@ -206,8 +205,8 @@ export function Layout() {
             <LogOut className="h-[17px] w-[17px]" />
           </button>
         </header>
-        <main key={loc.pathname} className="fade-in flex-1 overflow-y-auto p-4 lg:p-7">
-          <div className="mx-auto max-w-[1400px]"><Outlet /></div>
+        <main key={loc.pathname} className={cn('fade-in flex-1 overflow-y-auto p-4', home ? 'lg:p-5' : 'lg:p-7')}>
+          <div className={cn('mx-auto max-w-[1400px]', home && 'h-full')}><Outlet /></div>
         </main>
       </div>
       <QuickNav open={cmd} onClose={() => setCmd(false)} items={quickItems} />
