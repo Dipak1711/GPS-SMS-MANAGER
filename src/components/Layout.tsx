@@ -50,39 +50,6 @@ function QuickNav({ open, onClose, items }: { open: boolean; onClose: () => void
   )
 }
 
-/** Bottom emblem: pin = the GPS device, waves = the SMS link, tick = the confirmed reply. */
-function SidebarEmblem({ online }: { online: boolean }) {
-  return (
-    <div className="relative shrink-0 p-3 pt-1">
-      <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-3 backdrop-blur" title="GPS pin = your device · signal waves = the SMS link · tick = reply confirmed">
-        <div className="flex items-center gap-3">
-          <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true" className="shrink-0">
-            <defs>
-              <linearGradient id="emb-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4f7cff" /><stop offset="1" stopColor="#8b5cf6" /></linearGradient>
-            </defs>
-            <rect width="52" height="52" rx="15" fill="url(#emb-bg)" />
-            <g fill="none" stroke="#fff" strokeLinecap="round" strokeWidth="2">
-              <path className="emb-arc" style={{ animationDelay: '0s' }} d="M12 20a15 15 0 0 1 21-8" />
-              <path className="emb-arc" style={{ animationDelay: '.35s' }} d="M16 22a10 10 0 0 1 14-5.5" />
-            </g>
-            <path d="M26 13.5c-4.1 0-7.3 3.1-7.3 7 0 5 7.3 12.5 7.3 12.5s7.3-7.5 7.3-12.5c0-3.9-3.2-7-7.3-7Z" fill="#fff" />
-            <circle cx="26" cy="20.5" r="2.6" fill="#6d5df6" />
-            <g transform="translate(29 29)">
-              <path d="M2 1h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3.5V13H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z" fill="#10b981" stroke="#fff" strokeWidth="1.500" strokeLinejoin="round" />
-              <path d="m5 7 2.500 2.500L13 4.500" fill="none" stroke="#fff" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" />
-            </g>
-          </svg>
-          <p className="text-[12px] font-semibold leading-snug text-white">Every device.<br />Every command.<br /><span className="text-gold-400">Confirmed.</span></p>
-        </div>
-        <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
-          <span className={cn('flex items-center gap-1.5 font-medium', online ? 'text-emerald-300' : 'text-rose-300')}><span className={cn('size-1.5 rounded-full bg-current', online && 'pulse-dot')} />{online ? 'Gateway online' : 'Gateway offline'}</span>
-          <span className="text-indigo-200/50">v1.0</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function Layout() {
   const { user, logout } = useApp()
   const nav = useNavigate()
@@ -144,35 +111,31 @@ export function Layout() {
 
   const quickItems = groups.flatMap((g) => g.items.filter((i) => i.show).map((i) => ({ to: i.to, label: i.label, group: g.title })))
   const sidebar = (
-    <div className="relative flex h-full flex-col overflow-hidden bg-[linear-gradient(180deg,#100f33_0%,#171350_52%,#0d0b2c_100%)] text-slate-300">
-      <div className="pointer-events-none absolute -left-24 -top-24 size-64 rounded-full bg-violet-500/25 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-28 -right-24 size-64 rounded-full bg-brand-500/20 blur-3xl" />
-      <div className="relative flex h-[68px] shrink-0 items-center gap-3 border-b border-white/10 px-5">
-        <div className="relative grid size-10 place-items-center rounded-xl bg-gradient-to-br from-brand-400 to-violet-500 shadow-lg shadow-violet-500/40">
+    <div className="flex h-full flex-col bg-gradient-to-b from-navy-950 via-navy-900 to-navy-950 text-slate-300">
+      <div className="flex h-[68px] items-center gap-3 border-b border-white/10 px-5">
+        <div className="relative grid size-10 place-items-center rounded-xl bg-brand-500 shadow-lg shadow-brand-500/40">
           <MapPin className="h-[18px] w-[18px] text-white" />
-          <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-gold-400 ring-2 ring-[#171350]" />
+          <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-gold-400 ring-2 ring-navy-900" />
         </div>
         <div className="leading-tight">
           <p className="font-display text-[15px] font-extrabold tracking-tight text-white">GPS SMS <span className="text-gold-400">MANAGER</span></p>
-          <p className="text-[10px] uppercase tracking-[0.14em] text-indigo-200/60">Gateway Console</p>
+          <p className="text-[10px] uppercase tracking-[0.14em] text-slate-400">Gateway Console</p>
         </div>
       </div>
-      <nav className="nav-scroll relative flex-1 overflow-y-auto px-3 py-2">
+      <nav className="nav-scroll flex-1 overflow-y-auto px-3 py-3">
         {groups.map((g) => {
           const items = g.items.filter((i) => i.show)
           if (!items.length) return null
           return (
-            <div key={g.title} className="mb-1.5">
-              <p className="px-3 pb-1 pt-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-200/45">{g.title}</p>
+            <div key={g.title} className="mb-2 border-b border-white/[0.07] pb-2 last:mb-0 last:border-0 last:pb-0">
               {items.map((i) => (
                 <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={() => setOpen(false)}
-                  className={({ isActive }) => cn('group relative mb-0.5 flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-[13px] outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-violet-300/70',
-                    isActive ? 'bg-gradient-to-r from-brand-500 to-violet-500 font-semibold text-white shadow-[0_10px_24px_-10px_rgba(124,92,255,.95)]' : 'font-medium text-indigo-100/75 hover:bg-white/[0.07] hover:text-white')}>
+                  className={({ isActive }) => cn('group mb-0.5 flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-[13px] transition-all duration-200',
+                    isActive ? 'bg-gradient-to-r from-brand-600 to-brand-500 font-semibold text-white shadow-[0_10px_22px_-10px_rgba(58,103,242,.9)]' : 'font-medium text-slate-300 hover:translate-x-0.5 hover:bg-white/[0.06] hover:text-white')}>
                   {({ isActive }) => (<>
-                    {isActive && <span className="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gold-400" />}
-                    <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg transition', isActive ? 'bg-white/20' : 'bg-white/[0.07] group-hover:bg-white/[0.12]')}><i.icon className="h-4 w-4" /></span>
+                    <span className={cn('grid size-7 shrink-0 place-items-center rounded-lg transition', isActive ? 'bg-white/20' : 'bg-white/[0.07] group-hover:bg-white/10')}><i.icon className="h-4 w-4" /></span>
                     <span className="flex-1 truncate">{i.label}</span>
-                    {!!i.badge && <span className={cn('grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10.5px] font-bold', isActive ? 'bg-white/25 text-white' : 'bg-gold-500 text-[#171350]')}>{i.badge}</span>}
+                    {!!i.badge && <span className={cn('grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10.5px] font-bold', isActive ? 'bg-white/25 text-white' : 'bg-gold-500 text-navy-950')}>{i.badge}</span>}
                   </>)}
                 </NavLink>
               ))}
@@ -180,7 +143,6 @@ export function Layout() {
           )
         })}
       </nav>
-      <SidebarEmblem online={online} />
     </div>
   )
 
