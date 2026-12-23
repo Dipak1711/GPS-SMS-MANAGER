@@ -85,3 +85,6 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 @media print { .no-print { display: none !important; } }
+
+.wave { display:inline-block; transform-origin: 70% 70%; animation: wave 2.4s ease-in-out 1; }
+@keyframes wave { 0%,60%,100%{transform:rotate(0)} 10%,30%{transform:rotate(14deg)} 20%,40%{transform:rotate(-8deg)} 50%{transform:rotate(10deg)} }

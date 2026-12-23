@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, BarChart3, Boxes, Cpu, LayoutDashboard, ListOrdered, LogOut, MapPin, Menu, MessageSquare, Radio, Send, Settings, 
-  Search, Tags, Terminal, Users, X,
+  Bell, ChevronDown, Headset, Search, Tags, Terminal, Users, X,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useRepo } from '../hooks/useData'
@@ -11,6 +11,7 @@ import { can, isAdmin } from '../services/access'
 import { isGatewayOnline } from '../services/gateway'
 import { cn } from '../lib/utils'
 import { visibleTransactions } from '../services/access'
+import { getSettings } from '../services/settings'
 import { Modal } from './ui'
 
 interface NavItem { to: string; label: string; icon: typeof Send; show: boolean; badge?: number }
@@ -64,6 +65,7 @@ export function Layout() {
   const gateways = useRepo(db.gateways)
   useRepo(db.sms)
   useRepo(db.settings)
+  const messages = useRepo(db.messages)
   const gw = gateways[0]
   if (!user) return null
   const admin = isAdmin(user)
@@ -71,6 +73,11 @@ export function Layout() {
   const mine = visibleTransactions(user)
   const queueCount = mine.filter((t) => ['pending', 'processing', 'waiting_reply', 'sent'].includes(t.queueStatus)).length
   const approvals = can(user, 'queue.manage_all') ? db.sms.filter((t) => t.queueStatus === 'awaiting_approval').length : 0
+
+  const unmatched = admin ? messages.filter((m) => m.direction === 'in' && !m.matched).length : 0
+  const alerts = approvals + unmatched
+  const home = loc.pathname === '/'
+  const supportMail = getSettings().company.email
 
   const groups: { title: string; items: NavItem[] }[] = [
     {
@@ -139,6 +146,10 @@ export function Layout() {
         })}
       </nav>
       <div className="border-t border-white/10 p-3">
+        <a href={`mailto:${supportMail}?subject=GPS%20SMS%20Manager%20support`} className="mb-2.5 flex items-center gap-3 rounded-xl bg-gradient-to-r from-brand-700 to-brand-600 px-3.5 py-3 text-white shadow-lg shadow-brand-900/30 transition hover:brightness-110">
+          <Headset className="size-7 shrink-0" />
+          <span className="leading-tight"><span className="block text-[14px] font-bold">Need Help?</span><span className="block text-[12px] text-white/80">Contact Support</span></span>
+        </a>
         <button onClick={() => { nav('/profile'); setOpen(false) }} className="flex w-full items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-2.5 text-left transition hover:bg-white/10">
           <Avatar name={user.name} size={36} />
           <span className="min-w-0 flex-1 leading-tight">
@@ -164,18 +175,32 @@ export function Layout() {
           <button className="grid size-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(!open)} aria-label="Toggle navigation">
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
-          <button onClick={() => setCmd(true)} className="flex h-10 w-full max-w-md items-center gap-2.5 rounded-xl bg-slate-100/80 px-3.5 text-left text-[13px] text-slate-400 transition hover:bg-slate-100">
-            <Search className="h-4 w-4" /> <span className="flex-1 truncate">Search pages…</span>
-            <kbd className="hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-slate-500 sm:block">⌘K</kbd>
-          </button>
+          {home ? (
+            <div className="min-w-0 leading-tight">
+              <h1 className="flex items-center gap-2 truncate font-display text-[18px] font-extrabold text-navy-900 sm:text-[22px]"><span className="wave">👋</span> Welcome back, {user.name.split(' ')[0]}!</h1>
+              <p className="hidden truncate text-[13px] text-slate-500 sm:block">Here’s what’s happening with your GPS SMS Manager today.</p>
+            </div>
+          ) : (
+            <button onClick={() => setCmd(true)} className="flex h-10 w-full max-w-md items-center gap-2.5 rounded-xl bg-slate-100/80 px-3.5 text-left text-[13px] text-slate-400 transition hover:bg-slate-100">
+              <Search className="h-4 w-4" /> <span className="flex-1 truncate">Search pages…</span>
+              <kbd className="hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-slate-500 sm:block">⌘K</kbd>
+            </button>
+          )}
           <div className="flex-1" />
+          {home && <button onClick={() => setCmd(true)} className="grid size-10 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100" aria-label="Search pages" title="Search pages (⌘K)"><Search className="h-[18px] w-[18px]" /></button>}
           <button onClick={() => admin && nav('/gateway')} title="Gateway status"
-            className={cn('flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[12.5px] font-semibold transition', online ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-rose-200 bg-rose-50 text-rose-700', admin ? 'cursor-pointer hover:shadow-soft' : 'cursor-default')}>
-            <span className={cn('size-2 rounded-full bg-current', online && 'pulse-dot')} />
-            Gateway {online ? 'online' : 'offline'}
+            className={cn('hidden h-10 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold transition sm:flex', online ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-rose-200 bg-rose-50 text-rose-700', admin ? 'cursor-pointer hover:shadow-soft' : 'cursor-default')}>
+            <span className={cn('size-2.5 rounded-full bg-current', online && 'pulse-dot')} />
+            Gateway {online ? 'Online' : 'Offline'}
           </button>
-          <button onClick={() => nav('/profile')} className="hidden h-10 items-center gap-2 rounded-xl border border-line bg-white pl-1.5 pr-3 text-[13px] font-semibold text-slate-700 transition hover:border-brand-300 sm:flex">
-            <Avatar name={user.name} size={28} /> {user.name.split(' ')[0]}
+          <button onClick={() => nav(approvals ? '/queue' : unmatched ? '/conversations' : '/queue')} className="relative grid size-11 place-items-center rounded-full border border-line bg-white text-slate-600 shadow-soft transition hover:border-brand-300" aria-label={`Notifications (${alerts})`} title={alerts ? `${approvals} awaiting approval · ${unmatched} unmatched replies` : 'No new alerts'}>
+            <Bell className="h-5 w-5" />
+            {alerts > 0 && <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-rose-500 text-[10.5px] font-bold text-white ring-2 ring-white">{alerts}</span>}
+          </button>
+          <button onClick={() => nav('/profile')} className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-2 text-left transition hover:bg-slate-50">
+            <Avatar name={user.name} size={42} />
+            <span className="hidden leading-tight sm:block"><span className="block text-[14px] font-bold text-navy-900">{user.name}</span><span className="block text-[12px] text-slate-500">{admin ? 'Administrator' : user.designation || 'Staff'}</span></span>
+            <ChevronDown className="hidden size-4 text-slate-500 sm:block" />
           </button>
           <button onClick={() => { logout(); nav('/login') }} className="grid size-10 place-items-center rounded-xl border border-line bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600" aria-label="Log out" title="Log out">
             <LogOut className="h-[17px] w-[17px]" />

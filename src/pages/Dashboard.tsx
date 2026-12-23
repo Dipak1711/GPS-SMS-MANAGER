@@ -1,166 +1,304 @@
-import { useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { CheckCircle2, Clock, Cpu, MessageSquare, Radio, Send, UserCheck, Wifi, WifiOff, XCircle } from 'lucide-react'
+import { Area, AreaChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ArrowRight, ArrowUp, BarChart3, CheckCircle2, CircleAlert, MessageSquareText, Radio, Satellite, Trophy } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useNow, useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
 import { dashboardStats } from '../services/reports'
-import { canSeeMessage, visibleTransactions } from '../services/access'
-import { connectionHealth, isGatewayOnline } from '../services/gateway'
-import { fmtTime, formatPhone, timeAgo } from '../lib/utils'
-import { Badge, Card, CardHeader, EmptyState, PageHeader, SimTag, StatCard, Table, Td, Th } from '../components/ui'
-import { ConfigBadge, QueueBadge } from '../components/badges'
+import { can, isAdmin, visibleDevices, visibleTransactions } from '../services/access'
+import { isGatewayOnline } from '../services/gateway'
+import { cn, dayKey, timeAgo } from '../lib/utils'
+import { EmptyState } from '../components/ui'
 import { TxDetail } from '../components/TxDetail'
+import type { SmsTransaction } from '../types'
 
-const C = { brand: '#254fc4', brandLight: '#93b0fa', green: '#059669', red: '#e11d48', amber: '#d97706', slate: '#94a3b8' }
+const DAY = 86_400_000
+const RANGES = [{ id: '7', label: '7D', days: 7 }, { id: '30', label: '30D', days: 30 }, { id: '90', label: '90D', days: 90 }] as const
+type RangeId = (typeof RANGES)[number]['id'] | 'custom'
+
+const AVATAR = ['bg-indigo-500', 'bg-violet-500', 'bg-rose-500', 'bg-sky-500', 'bg-emerald-500', 'bg-amber-500']
+const initials = (n: string) => n.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+const avatarBg = (n: string) => AVATAR[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR.length]
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()
+
+type Outcome = 'success' | 'failed' | 'pending' | 'cancelled'
+function outcome(t: SmsTransaction): Outcome {
+  if (t.queueStatus === 'failed' || t.queueStatus === 'timed_out' || t.configResult === 'failure') return 'failed'
+  if (t.queueStatus === 'cancelled') return 'cancelled'
+  if (t.queueStatus === 'completed') return 'success'
+  return 'pending'
+}
+const PILL: Record<Outcome, { label: string; cls: string }> = {
+  success: { label: 'Success', cls: 'bg-emerald-100 text-emerald-700' },
+  failed: { label: 'Failed', cls: 'bg-rose-100 text-rose-600' },
+  pending: { label: 'Pending', cls: 'bg-amber-100 text-amber-700' },
+  cancelled: { label: 'Cancelled', cls: 'bg-slate-100 text-slate-600' },
+}
+
+function Tile({ tone, icon, value, label, foot }: { tone: 'blue' | 'green' | 'violet' | 'mint' | 'red'; icon: ReactNode; value: ReactNode; label: string; foot: ReactNode }) {
+  const t = {
+    blue: ['from-sky-50 to-blue-100/70 border-blue-100', 'text-blue-600'],
+    green: ['from-emerald-50 to-emerald-100/70 border-emerald-100', 'text-emerald-500'],
+    violet: ['from-violet-50 to-purple-100/70 border-purple-100', 'text-violet-600'],
+    mint: ['from-emerald-50 to-teal-100/70 border-teal-100', 'text-emerald-500'],
+    red: ['from-rose-50 to-red-100/70 border-red-100', 'text-rose-500'],
+  }[tone]
+  return (
+    <div className={cn('flex items-center gap-4 rounded-2xl border bg-gradient-to-br p-4 shadow-soft transition hover:-translate-y-0.5 hover:shadow-lift sm:p-5', t[0])}>
+      <span className={cn('shrink-0 [&>svg]:size-12 sm:[&>svg]:size-14', t[1])}>{icon}</span>
+      <div className="min-w-0">
+        <p className="font-display text-[30px] font-extrabold leading-none tabular-nums text-navy-900">{value}</p>
+        <p className="mt-1 text-[14px] font-medium text-slate-700">{label}</p>
+        <p className="mt-1 text-[12.5px] font-medium text-slate-500">{foot}</p>
+      </div>
+    </div>
+  )
+}
+
+function Panel({ title, icon, action, className, children }: { title: string; icon: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={cn('min-w-0 rounded-2xl border border-line bg-white p-5 shadow-soft', className)}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2.5 font-display text-[17px] font-bold text-navy-900"><span className="text-brand-600 [&>svg]:size-5">{icon}</span>{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+const ViewLink = ({ to, children }: { to: string; children: ReactNode }) => (
+  <Link to={to} className="flex items-center gap-1 text-[13px] font-semibold text-brand-600 hover:underline">{children} <ArrowRight className="size-3.5" /></Link>
+)
 
 export default function Dashboard() {
   const { user } = useApp()
   const now = useNow(1000)
-  useRepo(db.sms); useRepo(db.devices); useRepo(db.users); useRepo(db.settings)
+  const sms = useRepo(db.sms); useRepo(db.devices); useRepo(db.users); useRepo(db.settings)
   const gateways = useRepo(db.gateways)
-  const messages = useRepo(db.messages)
   const [openTx, setOpenTx] = useState<string | null>(null)
-  if (!user) return null
-  const s = dashboardStats(user, now)
+  const [range, setRange] = useState<RangeId>('7')
+  const [from, setFrom] = useState(() => dayKey(new Date(Date.now() - 13 * DAY).toISOString()))
+  const [to, setTo] = useState(() => dayKey(new Date().toISOString()))
+
+  const s = user ? dashboardStats(user, now) : null
+  const txs = user ? visibleTransactions(user) : []
+
+  const series = useMemo(() => {
+    let start: number, end: number
+    if (range === 'custom') {
+      start = new Date(`${from}T00:00:00`).getTime(); end = new Date(`${to}T00:00:00`).getTime()
+      if (!(start <= end)) return []
+      if (end - start > 180 * DAY) start = end - 180 * DAY
+    } else {
+      end = new Date(dayKey(new Date(now).toISOString()) + 'T00:00:00').getTime()
+      start = end - ((RANGES.find((r) => r.id === range)?.days ?? 7) - 1) * DAY
+    }
+    const rows: { key: string; label: string; sent: number; success: number; failed: number }[] = []
+    for (let t = start; t <= end; t += DAY) {
+      const d = new Date(t)
+      rows.push({ key: dayKey(d.toISOString()), label: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }), sent: 0, success: 0, failed: 0 })
+    }
+    const byKey = new Map(rows.map((r) => [r.key, r]))
+    for (const t of txs) {
+      const r = byKey.get(dayKey(t.createdAt))
+      if (!r) continue
+      r.sent++
+      const o = outcome(t)
+      if (o === 'success') r.success++
+      if (o === 'failed') r.failed++
+    }
+    return rows
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range, from, to, sms, Math.floor(now / 60_000)])
+
+  if (!user || !s) return null
+  const admin = isAdmin(user)
   const gw = gateways[0]
-  const health = gw ? connectionHealth(gw, now) : 'down'
-  const recent = visibleTransactions(user).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 7)
-  const replies = messages.filter((m) => m.direction === 'in' && canSeeMessage(user, m)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6)
-  const deviceColors = [C.green, C.amber, C.slate]
+  const gwOnline = gw ? isGatewayOnline(gw) : false
+
+  const outcomes = txs.map(outcome)
+  const total = txs.length
+  const okCount = outcomes.filter((o) => o === 'success').length
+  const failCount = outcomes.filter((o) => o === 'failed').length
+  const settled = okCount + failCount
+  const pct = (n: number, d: number) => (d ? ((n / d) * 100).toFixed(1) : '0.0')
+  const newDevices = visibleDevices(user).filter((d) => now - new Date(d.createdAt).getTime() < 7 * DAY).length
+  const onlinePct = s.devices ? Math.round((s.online / s.devices) * 100) : 0
+
+  const recent = [...txs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5)
+  const top = s.staffPerf.slice(0, 5)
+  const todayKey = dayKey(new Date(now).toISOString())
+  const gwToday = db.sms.filter((t) => t.sendStatus === 'submitted' && dayKey(t.updatedAt) === todayKey).length
+  const donut = [{ name: 'Online', value: s.online, color: '#22c55e' }, { name: 'Offline', value: s.offline, color: '#ef4444' }]
 
   return (
     <>
-      <PageHeader title={`Welcome back, ${user.name.split(' ')[0]}`} subtitle={user.role === 'super_admin' ? 'Company-wide overview of GPS configuration activity.' : 'Overview of the devices and requests you can access.'} />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label="Total GPS Devices" value={s.devices} icon={<Cpu />} hint={`${s.activeStaff} active staff accounts`} />
-        <StatCard label="Online Devices" value={s.online} tone="green" icon={<Wifi />} hint="Replied within the online window" />
-        <StatCard label="Offline Devices" value={s.offline} tone="slate" icon={<WifiOff />} hint="No recent contact / not active" />
-        <StatCard label="Active Staff" value={s.activeStaff} tone="violet" icon={<UserCheck />} hint={`${s.today} requests today`} />
-        <StatCard label="Total SMS Requests" value={s.total} icon={<MessageSquare />} hint="All-time (visible to you)" />
-        <StatCard label="Successful SMS" value={s.sent} tone="green" icon={<CheckCircle2 />} hint={`${s.configSuccess} confirmed by GPS reply`} />
-        <StatCard label="Failed SMS" value={s.failed} tone="red" icon={<XCircle />} hint={`${s.configFailed} rejected by device · ${s.timedOut} timed out`} />
-        <StatCard label="Pending SMS" value={s.pending} tone="amber" icon={<Clock />} hint={`${s.activeSessions} active session(s)`} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <Tile tone="blue" icon={<Satellite strokeWidth={1.6} />} value={s.devices} label="Total Devices" foot={<span className="inline-flex items-center gap-1 text-emerald-600"><ArrowUp className="size-3.5" />{newDevices} new</span>} />
+        <Tile tone="green" icon={<CheckCircle2 strokeWidth={1.6} className="fill-emerald-500 text-white" />} value={s.online} label="Online Devices" foot={`${onlinePct}% online`} />
+        <Tile tone="violet" icon={<MessageSquareText strokeWidth={1.6} className="fill-violet-500 text-white" />} value={total} label="SMS Sent" foot={<span className="inline-flex items-center gap-1 text-emerald-600"><ArrowUp className="size-3.5" />{s.today} today</span>} />
+        <Tile tone="mint" icon={<CheckCircle2 strokeWidth={1.6} className="fill-emerald-500 text-white" />} value={okCount} label="Successful" foot={`${pct(okCount, settled)}% success rate`} />
+        <Tile tone="red" icon={<CircleAlert strokeWidth={1.6} className="fill-rose-500 text-white" />} value={failCount} label="Failed" foot={<span className="text-rose-500">{pct(failCount, settled)}% failed</span>} />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader title="SMS usage — last 14 days" subtitle="Submitted vs failed requests per day" />
-          <div className="h-64 px-2 pb-3 pt-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={s.days} margin={{ left: -18, right: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} interval={1} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} />
-                <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="sent" name="SMS submitted" stackId="a" fill={C.brand} radius={[0, 0, 0, 0]} />
-                <Bar dataKey="failed" name="SMS failed" stackId="a" fill={C.red} radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader title="Gateway connection" action={<SimTag />} />
-          <div className="space-y-3 p-5">
-            <div className="flex items-center gap-3">
-              <span className={`flex h-10 w-10 items-center justify-center rounded-full ${gw && isGatewayOnline(gw) ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}><Radio className="h-5 w-5" /></span>
-              <div>
-                <p className="text-[15px] font-semibold text-slate-900">{gw && isGatewayOnline(gw) ? 'Online' : 'Offline'}</p>
-                <p className="text-[12px] text-slate-500">{gw?.name}</p>
-              </div>
-              <Badge tone={health === 'healthy' ? 'green' : health === 'stale' ? 'amber' : 'red'} dot>{health === 'healthy' ? 'Healthy' : health === 'stale' ? 'Stale heartbeat' : 'Down'}</Badge>
-            </div>
-            <dl className="grid grid-cols-2 gap-3 text-[12.5px]">
-              <div><dt className="text-slate-400">Last heartbeat</dt><dd className="font-medium text-slate-800">{timeAgo(gw?.lastHeartbeat, now)}</dd></div>
-              <div><dt className="text-slate-400">Gateway SIM</dt><dd className="font-medium text-slate-800">{gw?.simNumber.replace(' (virtual)', '')}</dd></div>
-              <div><dt className="text-slate-400">SMS sent</dt><dd className="font-medium text-slate-800">{gw?.smsSent}</dd></div>
-              <div><dt className="text-slate-400">SMS received</dt><dd className="font-medium text-slate-800">{gw?.smsReceived}</dd></div>
-            </dl>
-          </div>
-        </Card>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader title="Device status" subtitle="By registration status" />
-          <div className="h-56">
-            {s.devices === 0 ? <EmptyState title="No devices" /> : (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={s.deviceStatus} dataKey="value" nameKey="name" innerRadius={50} outerRadius={78} paddingAngle={2}>
-                    {s.deviceStatus.map((_, i) => <Cell key={i} fill={deviceColors[i]} />)}
-                  </Pie>
-                  <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }} />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </Card>
-        <Card className="lg:col-span-2">
-          <CardHeader title="Staff performance" subtitle="Requests by outcome (configuration confirmed vs not)" />
-          <div className="h-56 px-2 pb-2 pt-3">
-            {s.staffPerf.length === 0 ? <EmptyState title="No activity yet" /> : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={s.staffPerf.slice(0, 8).map((p) => ({ ...p, other: Math.max(0, p.total - p.success), name: p.name.split(' ')[0] }))} margin={{ left: -18, right: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} />
-                  <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }} />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="success" name="Configured" stackId="a" fill={C.green} />
-                  <Bar dataKey="other" name="Other outcomes" stackId="a" fill={C.brandLight} radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </Card>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
-          <CardHeader title="Recent SMS activity" action={<Link to="/queue" className="text-[12.5px] font-medium text-brand-700 hover:underline">View queue →</Link>} />
-          {recent.length === 0 ? <EmptyState title="No SMS activity yet" message="Send your first command from Send SMS." /> : (
-            <Table>
-              <thead><tr><Th>SMS</Th><Th>Device</Th><Th>Command</Th><Th>Status</Th><Th>Result</Th></tr></thead>
-              <tbody>
-                {recent.map((t) => (
-                  <tr key={t.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpenTx(t.id)}>
-                    <Td><span className="font-mono text-[12px] text-slate-500">{t.id}</span><div className="text-[11px] text-slate-400">{fmtTime(t.createdAt)} · {t.staffName.split(' ')[0]}</div></Td>
-                    <Td className="font-medium">{t.deviceName}</Td>
-                    <Td>{t.commandName}</Td>
-                    <Td><QueueBadge status={t.queueStatus} /></Td>
-                    <Td><ConfigBadge result={t.configResult} /></Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          )}
-        </Card>
-        <Card className="xl:col-span-2">
-          <CardHeader title="Recent GPS replies" action={<Link to="/conversations" className="text-[12.5px] font-medium text-brand-700 hover:underline">Conversations →</Link>} />
-          {replies.length === 0 ? <EmptyState title="No replies yet" /> : (
-            <ul className="divide-y divide-slate-100">
-              {replies.map((m) => (
-                <li key={m.id} className="px-5 py-3">
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-medium text-slate-700">{(m.deviceId && db.devices.get(m.deviceId)?.name) || formatPhone(m.from)}</span>
-                    <span className="text-slate-400">{timeAgo(m.at, now)}</span>
-                  </div>
-                  <p className="mt-0.5 truncate font-mono text-[12px] text-slate-500">{m.body}</p>
-                  {!m.matched && <Badge tone="amber">Unmatched</Badge>}
-                </li>
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <Panel title="SMS Activity Overview" icon={<BarChart3 />} className="xl:col-span-2"
+          action={
+            <div className="flex flex-wrap items-center gap-1.5">
+              {RANGES.map((r) => (
+                <button key={r.id} onClick={() => setRange(r.id)} className={cn('rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition', range === r.id ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'bg-slate-50 text-slate-600 hover:bg-slate-100')}>{r.label}</button>
               ))}
-            </ul>
+              <button onClick={() => setRange('custom')} className={cn('rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition', range === 'custom' ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'bg-slate-50 text-slate-600 hover:bg-slate-100')}>Custom</button>
+            </div>
+          }>
+          {range === 'custom' && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-[12.5px] text-slate-500">
+              <input type="date" className="input h-9 w-auto" value={from} max={to} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
+              <span>to</span>
+              <input type="date" className="input h-9 w-auto" value={to} min={from} onChange={(e) => setTo(e.target.value)} aria-label="To date" />
+            </div>
           )}
-        </Card>
+          <div className="h-[290px]">
+            {series.length === 0 ? <EmptyState title="Pick a valid date range" /> : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={series} margin={{ left: -14, right: 12, top: 6 }}>
+                  <defs>
+                    <linearGradient id="gSent" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#2563eb" stopOpacity={0.16} /><stop offset="100%" stopColor="#2563eb" stopOpacity={0.02} /></linearGradient>
+                    <linearGradient id="gOk" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity={0.28} /><stop offset="100%" stopColor="#10b981" stopOpacity={0.03} /></linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="#e8edf5" />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#475569' }} tickLine={false} axisLine={false} minTickGap={18} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#475569' }} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }} />
+                  <Legend verticalAlign="top" iconType="circle" wrapperStyle={{ fontSize: 13, paddingBottom: 8 }} />
+                  <Area type="monotone" dataKey="sent" name="Sent" stroke="#2563eb" strokeWidth={2.5} fill="url(#gSent)" dot={series.length <= 31 ? { r: 4, fill: '#2563eb', stroke: '#fff', strokeWidth: 2 } : false} activeDot={{ r: 6 }} />
+                  <Area type="monotone" dataKey="success" name="Successful" stroke="#10b981" strokeWidth={2.5} fill="url(#gOk)" dot={series.length <= 31 ? { r: 4, fill: '#10b981', stroke: '#fff', strokeWidth: 2 } : false} activeDot={{ r: 6 }} />
+                  <Area type="monotone" dataKey="failed" name="Failed" stroke="#ef4444" strokeWidth={2.5} fill="none" dot={series.length <= 31 ? { r: 4, fill: '#ef4444', stroke: '#fff', strokeWidth: 2 } : false} activeDot={{ r: 6 }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </Panel>
+
+        <Panel title="Device Status" icon={<Radio />}>
+          {s.devices === 0 ? <EmptyState title="No devices" /> : (
+            <>
+              <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+                <div className="relative size-[190px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={donut} dataKey="value" innerRadius={62} outerRadius={90} startAngle={90} endAngle={-270} paddingAngle={s.offline && s.online ? 2 : 0} stroke="none">
+                        {donut.map((d) => <Cell key={d.name} fill={d.color} />)}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+                    <p className="font-display text-[30px] font-extrabold leading-none text-navy-900">{onlinePct}%</p>
+                    <p className="mt-1 text-[14px] font-medium text-slate-600">Online</p>
+                  </div>
+                </div>
+                <ul className="space-y-3 text-[15px]">
+                  {donut.map((d) => (
+                    <li key={d.name} className="flex items-center gap-3"><span className="size-3 rounded-full" style={{ background: d.color }} /><span className="w-14 text-slate-700">{d.name}</span><span className="font-semibold text-navy-900">{d.value}</span></li>
+                  ))}
+                </ul>
+              </div>
+              <div className={cn('mt-4 flex items-center gap-3 rounded-xl px-4 py-3 text-[13.5px] font-medium', onlinePct >= 80 ? 'bg-emerald-50 text-slate-700' : 'bg-amber-50 text-amber-800')}>
+                {onlinePct >= 80 ? <CheckCircle2 className="size-6 shrink-0 fill-emerald-500 text-white" /> : <CircleAlert className="size-6 shrink-0 fill-amber-500 text-white" />}
+                {onlinePct >= 80 ? 'Excellent! Most devices are online and active.' : 'Several devices are offline. Check their SIM and power.'}
+              </div>
+            </>
+          )}
+        </Panel>
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 2xl:grid-cols-[1.2fr_1fr_0.95fr]">
+        <Panel className="lg:col-span-2 2xl:col-span-1" title="Recent SMS Activity" icon={<MessageSquareText />} action={<ViewLink to="/queue">View All</ViewLink>}>
+          {recent.length === 0 ? <EmptyState title="No SMS activity yet" message="Send your first command from Send SMS." /> : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[460px] text-left text-[13.5px]">
+                <thead><tr className="bg-slate-50 text-[13px] font-semibold text-slate-600">{['Status', 'Device', 'Command', 'Time'].map((h) => <th key={h} className="px-3 py-2.5 first:rounded-l-lg last:rounded-r-lg">{h}</th>)}</tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recent.map((t) => {
+                    const p = PILL[outcome(t)]
+                    return (
+                      <tr key={t.id} className="cursor-pointer transition hover:bg-slate-50" onClick={() => setOpenTx(t.id)}>
+                        <td className="px-3 py-3"><span className={cn('inline-block rounded-full px-3 py-1 text-[12.5px] font-semibold', p.cls)}>{p.label}</span></td>
+                        <td className="whitespace-nowrap px-3 py-3 font-medium text-slate-700">{t.deviceName}</td>
+                        <td className="px-3 py-3 text-slate-700 2xl:min-w-[150px]">{t.commandName}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-slate-600">{clock(t.updatedAt)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Top Performing Staff" icon={<Trophy className="text-amber-500" />} action={can(user, 'reports.view') ? <ViewLink to="/reports">View Report</ViewLink> : undefined}>
+          {top.length === 0 ? <EmptyState title="No activity yet" /> : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[380px] text-left text-[13.5px]">
+                <thead><tr className="bg-slate-50 text-[13px] font-semibold text-slate-600"><th className="px-3 py-2.5 first:rounded-l-lg">Staff Member</th><th className="px-3 py-2.5">SMS Sent</th><th className="px-3 py-2.5 last:rounded-r-lg">Success Rate</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {top.map((p) => (
+                    <tr key={p.id}>
+                      <td className="px-3 py-2.5"><span className="flex items-center gap-2.5"><span className={cn('grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white', avatarBg(p.name))}>{initials(p.name)}</span><span className="font-medium text-slate-800">{p.name}</span></span></td>
+                      <td className="px-3 py-2.5 font-medium text-slate-700">{p.total}</td>
+                      <td className="px-3 py-2.5">
+                        <span className="flex items-center gap-2.5">
+                          <span className="h-2 w-20 overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${p.rate}%` }} /></span>
+                          <span className="font-semibold text-emerald-600">{p.rate}%</span>
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Gateway Status" icon={<Radio />} action={<span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold', gwOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600')}><span className="size-1.5 rounded-full bg-current" />{gwOnline ? 'Online' : 'Offline'}</span>}>
+          <div className="flex gap-4">
+            <div className="hidden shrink-0 place-items-center rounded-xl bg-slate-50 px-3 sm:grid"><PhoneArt /></div>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-[17px] font-bold leading-tight text-navy-900">{gw?.deviceName ?? gw?.name ?? 'Android Gateway'}</p>
+              <ul className="mt-3 space-y-2 text-[13.5px] text-slate-700">
+                <Check ok={!!gw?.enabled && gwOnline}>{gwOnline ? 'SIM Connected' : 'SIM not reachable'}</Check>
+                <Check ok={gw?.network === 'connected'}>Network: {gw?.operator ?? '—'}</Check>
+                <Check ok={gwOnline}>Last Activity: {timeAgo(gw?.lastHeartbeat, now)}</Check>
+                <Check ok>SMS Sent Today: {gwToday}</Check>
+              </ul>
+            </div>
+          </div>
+          {admin && <Link to="/gateway" className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-[14px] font-semibold text-white shadow-md shadow-brand-600/30 transition hover:bg-brand-700">View Details <ArrowRight className="size-4" /></Link>}
+        </Panel>
       </div>
       <TxDetail id={openTx} onClose={() => setOpenTx(null)} />
-      <p className="mt-4 flex items-center gap-1.5 text-[11.5px] text-slate-400"><Send className="h-3 w-3" /> All figures are calculated live from stored records.</p>
     </>
+  )
+}
+
+function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return <li className="flex items-center gap-2.5"><CheckCircle2 className={cn('size-[18px] shrink-0', ok ? 'fill-emerald-500 text-white' : 'fill-slate-300 text-white')} />{children}</li>
+}
+
+function PhoneArt() {
+  return (
+    <svg width="92" height="150" viewBox="0 0 92 150" aria-hidden="true">
+      <defs>
+        <linearGradient id="ph" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6d5df6" /><stop offset=".55" stopColor="#c46bd8" /><stop offset="1" stopColor="#ff9f68" /></linearGradient>
+      </defs>
+      <rect x="6" y="4" width="80" height="142" rx="14" fill="#1e2a52" />
+      <rect x="11" y="9" width="70" height="132" rx="10" fill="url(#ph)" />
+      <rect x="34" y="12" width="24" height="5" rx="2.5" fill="#1e2a52" />
+      <circle cx="46" cy="74" r="16" fill="#fff" fillOpacity=".22" />
+      <path d="M38 74a8 8 0 0 1 16 0M33 74a13 13 0 0 1 26 0" stroke="#fff" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <circle cx="46" cy="74" r="3" fill="#fff" />
+    </svg>
   )
 }
