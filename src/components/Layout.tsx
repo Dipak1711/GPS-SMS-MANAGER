@@ -50,6 +50,27 @@ function QuickNav({ open, onClose, items }: { open: boolean; onClose: () => void
   )
 }
 
+/** Small bottom sticker: GPS pin + confirmed tick, with the live gateway state. */
+function SidebarSticker({ online }: { online: boolean }) {
+  return (
+    <div className="shrink-0 px-3 pb-3 pt-1">
+      <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5" title="GPS pin = your device · tick = reply confirmed">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="shrink-0">
+          <rect width="34" height="34" rx="10" fill="#3a67f2" />
+          <path d="M16 7c-3.6 0-6.4 2.8-6.4 6.3 0 4.5 6.4 11 6.4 11s6.4-6.5 6.4-11C22.4 9.8 19.600 7 16 7Z" fill="#fff" />
+          <circle cx="16" cy="13.2" r="2.3" fill="#3a67f2" />
+          <circle cx="25.500" cy="24.500" r="6" fill="#10b981" stroke="#0e1738" strokeWidth="1.500" />
+          <path d="m22.800 24.500 1.800 1.800 3.300-3.600" fill="none" stroke="#fff" strokeWidth="1.700" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-[12px] font-semibold text-white">Every command, <span className="text-gold-400">confirmed</span></p>
+          <p className={cn('mt-0.5 flex items-center gap-1.5 text-[10.5px] font-medium', online ? 'text-emerald-300' : 'text-rose-300')}><span className={cn('size-1.5 rounded-full bg-current', online && 'pulse-dot')} />{online ? 'Gateway online' : 'Gateway offline'}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Layout() {
   const { user, logout } = useApp()
   const nav = useNavigate()
@@ -143,6 +164,7 @@ export function Layout() {
           )
         })}
       </nav>
+      <SidebarSticker online={online} />
     </div>
   )
 
