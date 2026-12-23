@@ -269,9 +269,9 @@ export default function Dashboard() {
 
         <Panel title="Gateway Status" icon={<Radio />} action={<span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1 text-[13px] font-semibold', gwOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600')}><span className="size-2 rounded-full bg-current" />{gwOnline ? 'Online' : 'Offline'}</span>}>
           <div className="flex min-h-0 flex-1 gap-4">
-            <div className="grid w-[84px] shrink-0 place-items-center self-stretch 2xl:w-[112px] rounded-2xl bg-slate-50 py-3 max-sm:hidden"><PhoneArt /></div>
+            <div className="grid w-[108px] shrink-0 place-items-center self-stretch p-2 2xl:w-[132px] rounded-2xl bg-slate-50 py-3 max-sm:hidden"><PhoneArt /></div>
             <div className="flex min-w-0 flex-1 flex-col">
-              <p className="font-display text-[16px] font-bold leading-snug text-navy-900">{gw?.deviceName ?? gw?.name ?? 'Android Gateway'}</p>
+              <p className="font-display text-[15px] font-bold leading-tight text-navy-900 2xl:text-[16px]">{gw?.deviceName ?? gw?.name ?? 'Android Gateway'}</p>
               <ul className="mt-2.5 space-y-2 text-[13px] text-slate-700">
                 <Check ok={!!gw?.enabled && gwOnline}>{gwOnline ? 'SIM Connected' : 'SIM not reachable'}</Check>
                 <Check ok={gw?.network === 'connected'}>Network: {gw?.operator ?? '—'}</Check>
@@ -294,7 +294,7 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
 
 function PhoneArt() {
   return (
-    <svg width="104" height="206" viewBox="0 0 104 206" aria-hidden="true" className="h-auto max-h-full w-[58px] 2xl:w-[84px] drop-shadow-[0_10px_14px_rgba(30,42,82,.25)]">
+    <svg width="104" height="206" viewBox="0 0 104 206" aria-hidden="true" className="h-full max-h-[240px] min-h-[150px] w-auto drop-shadow-[0_10px_14px_rgba(30,42,82,.25)]">
       <defs>
         <linearGradient id="phScreen" x1="0" y1="0" x2="0.35" y2="1">
           <stop offset="0" stopColor="#4f7cff" /><stop offset=".45" stopColor="#7a6cf5" /><stop offset=".75" stopColor="#c27be6" /><stop offset="1" stopColor="#ffa57a" />

@@ -399,7 +399,7 @@ export async function seedDemoData(): Promise<void> {
   // ------------------------------------------------------------ gateway
   const submitted = txs.filter((t) => t.sendStatus === 'submitted').length
   const gateway: Gateway = {
-    id: 'gw_virtual', name: 'Virtual Android Gateway', deviceName: 'Android Gateway Phone', simNumber: GW_SIM, operator: 'Primary Carrier',
+    id: 'gw_virtual', name: 'Virtual Android Gateway', deviceName: 'Samsung Android Gateway', simNumber: GW_SIM, operator: 'Jio 4G',
     simSlot: 1, appVersion: 'sim-1.0.0', enabled: true, status: 'online', network: 'connected', lastHeartbeat: iso(NOW),
     smsSent: submitted, smsReceived: messages.filter((m) => m.direction === 'in').length, simulation: true, createdAt: iso(NOW - 30 * DAY),
   }

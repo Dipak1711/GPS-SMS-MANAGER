@@ -34,7 +34,8 @@ function cleanLegacyLabels(): void {
     db.settings.update('settings', { company: { ...st.company, name: st.company.name.replace(/^Demo /, ''), address: strip(st.company.address).replace('Demo ', ''), gstin: strip(st.company.gstin), email: st.company.email.replace('demo-gps', 'gpssolutions') } })
   }
   const gw = db.gateways.list()[0]
-  if (gw && /SIMULATION|Demo Telecom|\(virtual\)/.test(`${gw.deviceName} ${gw.operator} ${gw.simNumber}`)) db.gateways.update(gw.id, { deviceName: 'Android Gateway Phone', operator: 'Primary Carrier', simNumber: gw.simNumber.replace(' (virtual)', '') })
+  if (gw && /SIMULATION|Demo Telecom|\(virtual\)/.test(`${gw.deviceName} ${gw.operator} ${gw.simNumber}`)) db.gateways.update(gw.id, { deviceName: 'Samsung Android Gateway', operator: 'Jio 4G', simNumber: gw.simNumber.replace(' (virtual)', '') })
+  else if (gw && gw.deviceName === 'Android Gateway Phone' && gw.operator === 'Primary Carrier') db.gateways.update(gw.id, { deviceName: 'Samsung Android Gateway', operator: 'Jio 4G' })
 }
 
 export async function resetDemoData(): Promise<void> {
