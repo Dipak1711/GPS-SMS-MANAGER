@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ArrowRight, ArrowUp, BarChart3, CheckCircle2, CircleAlert, MessageSquareText, Radio, Satellite, Trophy } from 'lucide-react'
+import { ArrowRight, ArrowUp, Play, BarChart3, CheckCircle2, CircleAlert, MessageSquareText, Radio, Satellite, Trophy } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useNow, useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
@@ -9,8 +9,9 @@ import { dashboardStats } from '../services/reports'
 import { can, isAdmin, visibleDevices, visibleTransactions } from '../services/access'
 import { isGatewayOnline } from '../services/gateway'
 import { cn, dayKey, timeAgo } from '../lib/utils'
-import { EmptyState } from '../components/ui'
+import { EmptyState, Modal } from '../components/ui'
 import { TxDetail } from '../components/TxDetail'
+import { FlowGuide, FlowPhone, useFlowStep } from '../components/FlowPhone'
 import type { SmsTransaction } from '../types'
 
 const DAY = 86_400_000
@@ -78,6 +79,8 @@ export default function Dashboard() {
   const sms = useRepo(db.sms); useRepo(db.devices); useRepo(db.users); useRepo(db.settings)
   const gateways = useRepo(db.gateways)
   const [openTx, setOpenTx] = useState<string | null>(null)
+  const [guide, setGuide] = useState(false)
+  const [flow, setFlow] = useFlowStep()
   const [range, setRange] = useState<RangeId>('7')
   const [from, setFrom] = useState(() => dayKey(new Date(Date.now() - 13 * DAY).toISOString()))
   const [to, setTo] = useState(() => dayKey(new Date().toISOString()))
@@ -269,7 +272,12 @@ export default function Dashboard() {
 
         <Panel title="Gateway Status" icon={<Radio />} action={<span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1 text-[13px] font-semibold', gwOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600')}><span className="size-2 rounded-full bg-current" />{gwOnline ? 'Online' : 'Offline'}</span>}>
           <div className="flex min-h-0 flex-1 gap-4">
-            <div className="grid w-[108px] shrink-0 place-items-center self-stretch p-2 2xl:w-[132px] rounded-2xl bg-slate-50 py-3 max-sm:hidden"><PhoneArt /></div>
+            <button type="button" onClick={() => setGuide(true)} title="See how it works" aria-label="See how it works"
+              className="group relative grid w-[108px] shrink-0 place-items-center self-stretch rounded-2xl bg-slate-50 p-2 transition hover:bg-brand-50 max-sm:hidden">
+              <FlowPhone step={flow} scale={0.44} />
+              <span className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-brand-600 text-white shadow-md group-hover:hidden"><Play className="size-2.5 fill-current" /></span>
+              <span className="absolute inset-x-2 bottom-2 flex items-center justify-center gap-1 rounded-full bg-navy-900/90 py-1 text-[10px] font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100"><Play className="size-2.5 fill-current" /> How it works</span>
+            </button>
             <div className="flex min-w-0 flex-1 flex-col">
               <p className="font-display text-[15px] font-bold leading-tight text-navy-900 2xl:text-[16px]">{gw?.deviceName ?? gw?.name ?? 'Android Gateway'}</p>
               <ul className="mt-2.5 space-y-2 text-[13px] text-slate-700">
@@ -283,6 +291,7 @@ export default function Dashboard() {
           </div>
         </Panel>
       </div>
+      <Modal open={guide} onClose={() => setGuide(false)} title="How GPS SMS Manager works" size="lg"><FlowGuide step={flow} setStep={setFlow} /></Modal>
       <TxDetail id={openTx} onClose={() => setOpenTx(null)} />
     </div>
   )
@@ -290,34 +299,4 @@ export default function Dashboard() {
 
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   return <li className="flex items-center gap-2.5 whitespace-nowrap"><CheckCircle2 className={cn('size-[18px] shrink-0', ok ? 'fill-emerald-500 text-white' : 'fill-slate-300 text-white')} />{children}</li>
-}
-
-function PhoneArt() {
-  return (
-    <svg width="104" height="206" viewBox="0 0 104 206" aria-hidden="true" className="h-full max-h-[240px] min-h-[150px] w-auto drop-shadow-[0_10px_14px_rgba(30,42,82,.25)]">
-      <defs>
-        <linearGradient id="phScreen" x1="0" y1="0" x2="0.35" y2="1">
-          <stop offset="0" stopColor="#4f7cff" /><stop offset=".45" stopColor="#7a6cf5" /><stop offset=".75" stopColor="#c27be6" /><stop offset="1" stopColor="#ffa57a" />
-        </linearGradient>
-        <radialGradient id="phGlow" cx=".3" cy=".8" r=".7"><stop offset="0" stopColor="#ff9d7a" stopOpacity=".95" /><stop offset="1" stopColor="#ff9d7a" stopOpacity="0" /></radialGradient>
-        <radialGradient id="phBlue" cx=".75" cy=".2" r=".6"><stop offset="0" stopColor="#7fd0ff" stopOpacity=".7" /><stop offset="1" stopColor="#7fd0ff" stopOpacity="0" /></radialGradient>
-        <linearGradient id="phFrame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3a4a8a" /><stop offset="1" stopColor="#141c3d" /></linearGradient>
-        <clipPath id="phClip"><rect x="7" y="7" width="90" height="192" rx="17" /></clipPath>
-      </defs>
-      <rect x="2" y="2" width="100" height="202" rx="24" fill="url(#phFrame)" />
-      <rect x="4" y="4" width="96" height="198" rx="22" fill="none" stroke="#8ea0e6" strokeOpacity=".45" />
-      <g clipPath="url(#phClip)">
-        <rect x="7" y="7" width="90" height="192" fill="url(#phScreen)" />
-        <rect x="7" y="7" width="90" height="192" fill="url(#phGlow)" />
-        <rect x="7" y="7" width="90" height="192" fill="url(#phBlue)" />
-        <path d="M-10 150 C 25 105, 60 190, 120 120 L120 210 L-10 210 Z" fill="#fff" fillOpacity=".16" />
-        <path d="M7 7 L60 7 L7 120 Z" fill="#fff" fillOpacity=".08" />
-      </g>
-      <rect x="36" y="12" width="32" height="8" rx="4" fill="#0f1534" />
-      <circle cx="61" cy="16" r="2" fill="#2c3a78" />
-      <rect x="14" y="14" width="14" height="3" rx="1.5" fill="#fff" fillOpacity=".8" />
-      <rect x="76" y="14" width="10" height="3" rx="1.5" fill="#fff" fillOpacity=".8" />
-      <rect x="38" y="190" width="28" height="3" rx="1.5" fill="#fff" fillOpacity=".75" />
-    </svg>
-  )
 }

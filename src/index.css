@@ -88,3 +88,20 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 
 .wave { display:inline-block; transform-origin: 70% 70%; animation: wave 2.4s ease-in-out 1; }
 @keyframes wave { 0%,60%,100%{transform:rotate(0)} 10%,30%{transform:rotate(14deg)} 20%,40%{transform:rotate(-8deg)} 50%{transform:rotate(10deg)} }
+
+/* ---- "How it works" phone walkthrough ---- */
+@keyframes fp-fade { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+@keyframes fp-type { from { width: 0 } to { width: 8ch } }
+@keyframes fp-press { 0%,55% { transform: scale(1) } 68% { transform: scale(.93) } 82%,100% { transform: scale(1) } }
+@keyframes fp-ripple { 0%,60% { opacity: 0; transform: scale(.4) } 70% { opacity: .55 } 100% { opacity: 0; transform: scale(2.2) } }
+@keyframes fp-toast { 0%,72% { opacity: 0; transform: translateY(26px) } 88%,100% { opacity: 1; transform: none } }
+@keyframes fp-out { 0%,42% { opacity: 1; transform: none } 54%,100% { opacity: 0; transform: scale(.85) } }
+@keyframes fp-in { 0%,48% { opacity: 0; transform: scale(.85) } 62%,100% { opacity: 1; transform: none } }
+@keyframes fp-down { 0% { opacity: 0; transform: translateY(0) } 12% { opacity: 1 } 88% { opacity: 1 } 100% { opacity: 0; transform: translateY(118px) } }
+@keyframes fp-up { 0% { opacity: 0; transform: translateY(118px) } 12% { opacity: 1 } 88% { opacity: 1 } 100% { opacity: 0; transform: translateY(0) } }
+@keyframes fp-ring { 0% { opacity: .65; transform: scale(.7) } 100% { opacity: 0; transform: scale(2) } }
+@keyframes fp-pop { 0% { opacity: 0; transform: scale(0) } 60% { opacity: 1; transform: scale(1.18) } 100% { transform: scale(1) } }
+@keyframes fp-dash { to { background-position: 0 -16px } }
+@keyframes fp-bar { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.fp-fade { animation: fp-fade .5s ease both }
+.fp-dashed { background: repeating-linear-gradient(to bottom, #93b0fa 0 5px, transparent 5px 10px); background-size: 2px 16px; animation: fp-dash .8s linear infinite }
