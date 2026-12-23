@@ -2,6 +2,7 @@ import type { DeviceStatus, GpsDevice } from '../types'
 import { db } from './storage/db'
 import { nowIso, normalizePhone, randomId } from '../lib/utils'
 import { ServiceError } from './errors'
+import { ensureOption } from './dropdowns'
 import { logActivity } from './activity'
 import { can, canSeeDevice } from './access'
 import { requirePermission } from './guards'
@@ -51,10 +52,12 @@ export function saveDevice(input: DeviceInput, id?: string): GpsDevice {
     assignedStaffId: assigned, notes: input.notes.trim(),
   }
   if (existing) {
+    ensureOption('customers', data.customerName)
     const r = db.devices.update(existing.id, { ...data, updatedAt: nowIso() })
     logActivity('device', 'update', 'device', r.id, `Updated device ${r.name}`)
     return r
   }
+  ensureOption('customers', data.customerName)
   const r = db.devices.create({ id: randomId('dev'), ...data, lastSeenAt: null, createdBy: user.id, createdAt: nowIso(), updatedAt: nowIso(), deletedAt: null })
   logActivity('device', 'create', 'device', r.id, `Created device ${r.name} (${r.vehicleNumber})`)
   return r

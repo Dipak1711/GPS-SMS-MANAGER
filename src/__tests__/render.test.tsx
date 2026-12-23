@@ -13,7 +13,7 @@ class RO { observe() {} unobserve() {} disconnect() {} }
 Element.prototype.scrollIntoView = () => {}
 
 const routes = ['/', '/devices', '/devices/dev_01', '/sms/send?device=dev_01', '/queue', '/conversations?device=dev_01', '/conversations?device=unmatched',
-  '/brands', '/models', '/commands', '/gateway', '/reports', '/users', '/activity', '/settings', '/profile']
+  '/brands', '/models', '/commands', '/gateway', '/reports', '/users', '/activity', '/settings', '/dropdowns', '/profile']
 
 async function mount(path: string) {
   window.history.pushState({}, '', path)
@@ -48,12 +48,33 @@ describe('every page renders without crashing', () => {
     }
     expect(await mount('/commands/new')).toContain('Command details')
     expect(await mount(`/commands/${tid}/edit`)).toContain('Edit command template')
+    const dd = await mount('/dropdowns')
+    expect(dd).toContain('Drop-down Lists')
+    expect(dd).toContain('Countries')
+    expect(dd).toContain('India')
+    expect(errors.map((e) => String(e[0]).slice(0, 200))).toEqual([])
+  })
+  it('admin: drop-down page shows every linked record list', async () => {
+    await login('admin', 'Admin@123')
+    window.history.pushState({}, '', '/dropdowns')
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const root = createRoot(el)
+    await act(async () => { root.render(<App />) })
+    const expectations: [string, string][] = [['GPS Brands', db.brands.list()[0].name], ['GPS Models', db.models.list()[0].name], ['Command Templates', db.templates.list()[0].name], ['Staff', 'Kavita Joshi'], ['GPS Devices', db.devices.list()[0].name]]
+    for (const [label, expected] of expectations) {
+      const btn = [...el.querySelectorAll('nav button')].find((b) => new RegExp(`^${label}\\d+$`).test(b.textContent ?? ''))
+      expect(btn, label).toBeTruthy()
+      await act(async () => { (btn as HTMLButtonElement).click() })
+      expect(el.textContent, label).toContain(expected)
+      expect(el.textContent, label).toContain('Add ')
+    }
+    await act(async () => { root.unmount() }); el.remove()
     expect(errors.map((e) => String(e[0]).slice(0, 200))).toEqual([])
   })
   it('staff: restricted pages are blocked, others render', async () => {
     logout(); await login('kavita', 'Staff@123')
     for (const r of ['/', '/devices', '/queue', '/conversations', '/sms/send', '/profile']) expect((await mount(r)).length, r).toBeGreaterThan(100)
-    for (const r of ['/users', '/settings', '/gateway', '/commands']) expect(await mount(r), r).toContain('Access restricted')
+    for (const r of ['/users', '/settings', '/gateway', '/commands', '/dropdowns']) expect(await mount(r), r).toContain('Access restricted')
     expect(errors.map((e) => String(e[0]).slice(0, 200))).toEqual([])
   })
 })

@@ -4,6 +4,7 @@ import { db } from './storage/db'
 import { nowIso, randomId, safeRegex } from '../lib/utils'
 import { placeholdersOf } from '../lib/template'
 import { ServiceError } from './errors'
+import { ensureOption } from './dropdowns'
 import { logActivity } from './activity'
 import { requireAdmin } from './guards'
 
@@ -24,10 +25,12 @@ export function saveBrand(input: BrandInput, id?: string): GpsBrand {
   if (Object.keys(e).length) fail(e)
   const data = { name, manufacturer: input.manufacturer.trim(), country: input.country.trim(), description: input.description.trim(), status: input.status }
   if (id) {
+    ensureOption('manufacturers', data.manufacturer)
     const r = db.brands.update(id, { ...data, updatedAt: nowIso() })
     logActivity('brand', 'update', 'brand', id, `Updated brand ${name}`)
     return r
   }
+  ensureOption('manufacturers', data.manufacturer)
   const r = db.brands.create({ id: randomId('brand'), ...data, createdAt: nowIso(), updatedAt: nowIso() })
   logActivity('brand', 'create', 'brand', r.id, `Created brand ${name}`)
   return r

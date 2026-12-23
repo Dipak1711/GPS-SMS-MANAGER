@@ -22,6 +22,7 @@ import Reports from './pages/Reports'
 import Users from './pages/Users'
 import Activity from './pages/Activity'
 import Settings from './pages/Settings'
+import DropdownLists from './pages/DropdownLists'
 import Profile from './pages/Profile'
 
 function Guard({ admin, perm, children }: { admin?: boolean; perm?: Permission; children: ReactNode }) {
@@ -62,6 +63,7 @@ export default function App() {
             <Route path="reports" element={<Guard perm="reports.view"><Reports /></Guard>} />
             <Route path="users" element={<Guard admin><Users /></Guard>} />
             <Route path="activity" element={<Guard admin><Activity /></Guard>} />
+            <Route path="dropdowns" element={<Guard admin><DropdownLists /></Guard>} />
             <Route path="settings" element={<Guard admin><Settings /></Guard>} />
             <Route path="profile" element={<Profile />} />
           </Route>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pencil, Plus, Power, Tags, Trash2 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { COUNTRIES } from '../lib/options'
+import { useTextOptions } from '../hooks/useOptions'
 import { usePaged, useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
 import { deleteBrand, saveBrand, type BrandInput } from '../services/catalog'
@@ -12,8 +12,10 @@ import type { GpsBrand } from '../types'
 import { Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Pagination, SearchInput, Select, ChoiceSelect, Combo, Table, Td, Textarea, Th } from '../components/ui'
 import { ActiveBadge } from '../components/badges'
 
-function BrandForm({ brand, onClose }: { brand: GpsBrand | null; onClose: () => void }) {
+export function BrandForm({ brand, onClose }: { brand: GpsBrand | null; onClose: () => void }) {
   const { toast } = useApp()
+  const countries = useTextOptions('countries')
+  const manufacturers = useTextOptions('manufacturers')
   const [f, setF] = useState<BrandInput>({ name: brand?.name ?? '', manufacturer: brand?.manufacturer ?? '', country: brand?.country ?? '', description: brand?.description ?? '', status: brand?.status ?? 'active' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const submit = () => {
@@ -25,8 +27,8 @@ function BrandForm({ brand, onClose }: { brand: GpsBrand | null; onClose: () => 
     <Modal open title={brand ? 'Edit GPS brand' : 'Add GPS brand'} onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={submit}>{brand ? 'Save changes' : 'Create brand'}</Button></>}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Brand name" required error={errors.name}><Input value={f.name} invalid={!!errors.name} onChange={(e) => set('name', e.target.value)} autoFocus /></Field>
-        <Field label="Manufacturer" required error={errors.manufacturer}><Combo value={f.manufacturer} invalid={!!errors.manufacturer} onChange={(v) => set('manufacturer', v)} suggestions={[...new Set(db.brands.list().map((b) => b.manufacturer).filter(Boolean))]} placeholder="Select or type a manufacturer" /></Field>
-        <Field label="Country"><ChoiceSelect value={f.country} onChange={(v) => set('country', v)} options={COUNTRIES} placeholder="Select country" /></Field>
+        <Field label="Manufacturer" required error={errors.manufacturer}><Combo value={f.manufacturer} invalid={!!errors.manufacturer} onChange={(v) => set('manufacturer', v)} suggestions={manufacturers} placeholder="Select or type a manufacturer" /></Field>
+        <Field label="Country"><ChoiceSelect value={f.country} onChange={(v) => set('country', v)} options={countries} placeholder="Select country" /></Field>
         <Field label="Status"><Select value={f.status} onChange={(e) => set('status', e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></Select></Field>
         <Field label="Description" className="sm:col-span-2"><Textarea rows={3} value={f.description} onChange={(e) => set('description', e.target.value)} /></Field>
       </div>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { History, KeyRound, Pencil, Plus, Power, Trash2, Users as UsersIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { DESIGNATIONS } from '../lib/options'
+import { useTextOptions } from '../hooks/useOptions'
 import { usePaged, useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
 import { deleteStaff, resetPassword, saveStaff, setUserActive, type UserInput } from '../services/users'
@@ -11,8 +11,9 @@ import { fmtDateTime, timeAgo } from '../lib/utils'
 import { ALL_PERMISSIONS, type User } from '../types'
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Pagination, SearchInput, Select, ChoiceSelect, Table, Td, Th } from '../components/ui'
 
-function StaffForm({ user, onClose }: { user: User | null; onClose: () => void }) {
+export function StaffForm({ user, onClose }: { user: User | null; onClose: () => void }) {
   const { toast } = useApp()
+  const designations = useTextOptions('designations')
   const [f, setF] = useState<UserInput>({
     name: user?.name ?? '', username: user?.username ?? '', email: user?.email ?? '', phone: user?.phone ?? '', designation: user?.designation ?? '',
     password: '', permissions: user?.permissions ?? ['sms.send'], active: user?.active ?? true,
@@ -31,7 +32,7 @@ function StaffForm({ user, onClose }: { user: User | null; onClose: () => void }
     <Modal open size="lg" title={user ? `Edit ${user.name}` : 'Add staff account'} onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={submit}>{user ? 'Save changes' : 'Create account'}</Button></>}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Full name" required error={errors.name}><Input value={f.name} invalid={!!errors.name} onChange={(e) => set('name', e.target.value)} autoFocus /></Field>
-        <Field label="Designation"><ChoiceSelect value={f.designation} onChange={(v) => set('designation', v)} options={DESIGNATIONS} placeholder="Select designation" /></Field>
+        <Field label="Designation"><ChoiceSelect value={f.designation} onChange={(v) => set('designation', v)} options={designations} placeholder="Select designation" /></Field>
         <Field label="Username" required error={errors.username}><Input value={f.username} invalid={!!errors.username} onChange={(e) => set('username', e.target.value)} autoComplete="off" /></Field>
         <Field label="Email" required error={errors.email}><Input type="email" value={f.email} invalid={!!errors.email} onChange={(e) => set('email', e.target.value)} /></Field>
         <Field label="Phone" error={errors.phone}><Input value={f.phone} invalid={!!errors.phone} onChange={(e) => set('phone', e.target.value)} /></Field>

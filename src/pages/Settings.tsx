@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Database, Download, RotateCcw } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { ONLINE_WINDOW_CHOICES, RETRY_CHOICES, TIMEOUT_CHOICES } from '../lib/options'
+import { useNumberOptions } from '../hooks/useOptions'
 import { useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
 import { exportAll } from '../services/storage/storage'
@@ -16,6 +16,9 @@ type Tab = 'company' | 'prefs' | 'sim' | 'data'
 
 export default function Settings() {
   const { attempt, confirm, toast } = useApp()
+  const onlineWindows = useNumberOptions('online_windows')
+  const timeouts = useNumberOptions('reply_timeouts')
+  const retries = useNumberOptions('retry_limits')
   useRepo(db.settings)
   const [tab, setTab] = useState<Tab>('company')
   const [s, setS] = useState<AppSettings>(() => structuredClone(getSettings()))
@@ -43,7 +46,7 @@ export default function Settings() {
           {tab === 'prefs' && (
             <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Rows per page"><Select value={s.prefs.pageSize} onChange={(e) => setS({ ...s, prefs: { ...s.prefs, pageSize: Number(e.target.value) } })}>{[5, 10, 20, 50].map((n) => <option key={n} value={n}>{n}</option>)}</Select></Field>
-              <Field label="Device “online” window (hours)" hint="A device is online if it replied within this time"><ChoiceSelect value={s.prefs.onlineWindowHours} onChange={(v) => setS({ ...s, prefs: { ...s.prefs, onlineWindowHours: Number(v) } })} options={ONLINE_WINDOW_CHOICES} /></Field>
+              <Field label="Device “online” window (hours)" hint="A device is online if it replied within this time"><ChoiceSelect value={s.prefs.onlineWindowHours} onChange={(v) => setS({ ...s, prefs: { ...s.prefs, onlineWindowHours: Number(v) } })} options={onlineWindows} /></Field>
               <div className="sm:col-span-2"><Button onClick={() => save('preferences')}>Save preferences</Button></div>
             </div>
           )}
@@ -64,8 +67,8 @@ export default function Settings() {
                 <Field label="Gateway send time (ms)"><Input type="number" min={200} value={s.sim.sendDelayMs} onChange={(e) => setS({ ...s, sim: { ...s.sim, sendDelayMs: Math.max(200, num(e.target.value, 2500)) } })} /></Field>
                 <Field label="“Sent” display time (ms)"><Input type="number" min={0} value={s.sim.sentDwellMs} onChange={(e) => setS({ ...s, sim: { ...s.sim, sentDwellMs: Math.max(0, num(e.target.value, 1200)) } })} /></Field>
                 <Field label="GPS reply delay (ms)"><Input type="number" min={200} value={s.sim.replyDelayMs} onChange={(e) => setS({ ...s, sim: { ...s.sim, replyDelayMs: Math.max(200, num(e.target.value, 4000)) } })} /></Field>
-                <Field label="Default reply timeout (s)" hint="Used for new commands"><ChoiceSelect value={s.sim.defaultTimeoutSec} onChange={(v) => setS({ ...s, sim: { ...s.sim, defaultTimeoutSec: Number(v) } })} options={TIMEOUT_CHOICES} /></Field>
-                <Field label="Max retries per request"><ChoiceSelect value={s.sim.maxRetries} onChange={(v) => setS({ ...s, sim: { ...s.sim, maxRetries: Number(v) } })} options={RETRY_CHOICES} /></Field>
+                <Field label="Default reply timeout (s)" hint="Used for new commands"><ChoiceSelect value={s.sim.defaultTimeoutSec} onChange={(v) => setS({ ...s, sim: { ...s.sim, defaultTimeoutSec: Number(v) } })} options={timeouts} /></Field>
+                <Field label="Max retries per request"><ChoiceSelect value={s.sim.maxRetries} onChange={(v) => setS({ ...s, sim: { ...s.sim, maxRetries: Number(v) } })} options={retries} /></Field>
                 <Field label="Auto-retry delay (ms)"><Input type="number" min={1000} value={s.sim.retryDelayMs} onChange={(e) => setS({ ...s, sim: { ...s.sim, retryDelayMs: Math.max(1000, num(e.target.value, 5000)) } })} /></Field>
                 <label className="flex items-center gap-3 text-[13px] text-slate-700 lg:col-span-3"><Switch checked={s.sim.autoRetry} label="Auto retry" onChange={(v) => setS({ ...s, sim: { ...s.sim, autoRetry: v } })} /> Automatically retry failed SMS submissions (up to the max retries)</label>
                 <div className="lg:col-span-3"><Button onClick={() => save('simulation')}>Save simulation settings</Button></div>

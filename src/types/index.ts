@@ -244,3 +244,18 @@ export interface SimJob {
   dueAt: number
   payload?: { from?: string; body?: string }
 }
+
+// ------------------------------------------------------------------ customisable drop-down lists
+export type DropdownKey =
+  | 'countries' | 'manufacturers' | 'customers' | 'designations' | 'response_formats'
+  | 'reply_timeouts' | 'online_windows' | 'retry_limits'
+
+export interface DropdownItem {
+  id: string
+  list: DropdownKey
+  label: string
+  /** Only for numeric lists (seconds / hours / retries). */
+  value: number | null
+  createdAt: string
+  updatedAt: string
+}

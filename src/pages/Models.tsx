@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Boxes, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { RESPONSE_FORMATS } from '../lib/options'
+import { useTextOptions } from '../hooks/useOptions'
 import { usePaged, useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
 import { deleteModel, saveModel, supportedCommandsFor, type ModelInput } from '../services/catalog'
@@ -11,8 +11,9 @@ import type { GpsModel } from '../types'
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Pagination, SearchInput, Select, Combo, Table, Td, Textarea, Th } from '../components/ui'
 import { ActiveBadge } from '../components/badges'
 
-function ModelForm({ model, defaultBrand, onClose }: { model: GpsModel | null; defaultBrand: string; onClose: () => void }) {
+export function ModelForm({ model, defaultBrand, onClose }: { model: GpsModel | null; defaultBrand: string; onClose: () => void }) {
   const { toast } = useApp()
+  const formats = useTextOptions('response_formats')
   const brands = useRepo(db.brands)
   const [f, setF] = useState<ModelInput>({ brandId: model?.brandId ?? defaultBrand, name: model?.name ?? '', modelNumber: model?.modelNumber ?? '', responseFormat: model?.responseFormat ?? '', defaultConfig: model?.defaultConfig ?? '', status: model?.status ?? 'active' })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -29,7 +30,7 @@ function ModelForm({ model, defaultBrand, onClose }: { model: GpsModel | null; d
         <Field label="Status"><Select value={f.status} onChange={(e) => set('status', e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></Select></Field>
         <Field label="Model name" required error={errors.name}><Input value={f.name} invalid={!!errors.name} onChange={(e) => set('name', e.target.value)} autoFocus /></Field>
         <Field label="Model number" required error={errors.modelNumber}><Input value={f.modelNumber} invalid={!!errors.modelNumber} onChange={(e) => set('modelNumber', e.target.value)} /></Field>
-        <Field label="Response format" className="sm:col-span-2" hint="How this model replies to commands (documentation for staff)"><Combo value={f.responseFormat} onChange={(v) => set('responseFormat', v)} suggestions={RESPONSE_FORMATS} placeholder="Select a format or describe your own" /></Field>
+        <Field label="Response format" className="sm:col-span-2" hint="How this model replies to commands (documentation for staff)"><Combo value={f.responseFormat} onChange={(v) => set('responseFormat', v)} suggestions={formats} placeholder="Select a format or describe your own" /></Field>
         <Field label="Default configuration" className="sm:col-span-2"><Textarea rows={2} value={f.defaultConfig} onChange={(e) => set('defaultConfig', e.target.value)} /></Field>
         <div className="sm:col-span-2">
           <p className="mb-1 text-[12.5px] font-medium text-slate-700">Supported commands</p>

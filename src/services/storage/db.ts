@@ -1,5 +1,5 @@
 import type {
-  ActivityLog, AppSettings, CommandTemplate, ConversationMessage, Gateway, GpsBrand, GpsDevice, GpsModel,
+  ActivityLog, AppSettings, CommandTemplate, ConversationMessage, DropdownItem, Gateway, GpsBrand, GpsDevice, GpsModel,
   SimJob, SmsEvent, SmsTransaction, User,
 } from '../../types'
 import { createRepo } from './repository'
@@ -18,4 +18,5 @@ export const db = {
   activity: createRepo<ActivityLog>('activity_logs'),
   settings: createRepo<AppSettings>('app_settings'),
   simJobs: createRepo<SimJob>('sim_jobs'),
+  dropdowns: createRepo<DropdownItem>('dropdown_items'),
 }

@@ -6,6 +6,7 @@ import type {
   Permission, SmsEvent, SmsTransaction, User,
 } from '../../types'
 import { db } from './db'
+import { seedDropdowns } from './dropdownSeed'
 import { STORAGE_VERSION, writeMeta, clearAll } from './storage'
 import { DEFAULT_SETTINGS } from '../settings'
 import { sha256 } from '../../lib/utils'
@@ -417,5 +418,6 @@ export async function seedDemoData(): Promise<void> {
   db.gateways.replaceAll([gateway])
   db.settings.replaceAll([DEFAULT_SETTINGS])
   db.simJobs.replaceAll([])
+  seedDropdowns()
   writeMeta({ version: STORAGE_VERSION, seededAt: iso(NOW), counters: { sms: txs.length } })
 }

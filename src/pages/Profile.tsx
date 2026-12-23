@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, KeyRound, UserCircle } from 'lucide-react'
-import { DESIGNATIONS } from '../lib/options'
+import { useTextOptions } from '../hooks/useOptions'
 import { useApp } from '../context/AppContext'
 import { useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
@@ -12,6 +12,7 @@ import { Badge, Button, Card, CardHeader, Field, Input, ChoiceSelect, PageHeader
 
 export default function Profile() {
   const { user, toast } = useApp()
+  const designations = useTextOptions('designations')
   const logs = useRepo(db.activity)
   const [f, setF] = useState({ name: user?.name ?? '', email: user?.email ?? '', phone: user?.phone ?? '', designation: user?.designation ?? '' })
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
@@ -38,7 +39,7 @@ export default function Profile() {
           <CardHeader title={<span className="flex items-center gap-2"><UserCircle className="h-4 w-4 text-slate-400" /> Profile details</span>} />
           <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
             <Field label="Full name" required error={errors.name}><Input value={f.name} invalid={!!errors.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-            <Field label="Designation"><ChoiceSelect value={f.designation} onChange={(v) => setF({ ...f, designation: v })} options={DESIGNATIONS} placeholder="Select designation" /></Field>
+            <Field label="Designation"><ChoiceSelect value={f.designation} onChange={(v) => setF({ ...f, designation: v })} options={designations} placeholder="Select designation" /></Field>
             <Field label="Email" required error={errors.email}><Input value={f.email} invalid={!!errors.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
             <Field label="Phone"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
             <div className="sm:col-span-2"><Button onClick={saveProfile}><Check className="h-4 w-4" /> Save profile</Button></div>

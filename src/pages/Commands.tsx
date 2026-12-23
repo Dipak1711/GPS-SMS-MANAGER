@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Copy, Pencil, Plus, Power, ShieldCheck, Terminal, Trash2, X } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { TIMEOUT_CHOICES } from '../lib/options'
+import { useNumberOptions } from '../hooks/useOptions'
 import { usePaged, useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
 import { deleteTemplate, saveTemplate, setTemplateStatus, validateTemplate, type TemplateInput } from '../services/catalog'
@@ -26,6 +26,7 @@ const blank = (brandId: string): TemplateInput => ({
 
 function CommandForm({ tpl, copy, onClose }: { tpl: CommandTemplate | null; copy?: boolean; onClose: () => void }) {
   const { toast } = useApp()
+  const timeouts = useNumberOptions('reply_timeouts')
   const brands = useRepo(db.brands)
   const models = useRepo(db.models)
   const [f, setF] = useState<TemplateInput>(() => tpl ? { ...tpl, name: copy ? `${tpl.name} (copy)` : tpl.name, params: tpl.params.map((p) => ({ ...p })) } : blank(''))
@@ -131,7 +132,7 @@ function CommandForm({ tpl, copy, onClose }: { tpl: CommandTemplate | null; copy
             <Field label="Sample failure response" hint="Simulated when the device rejects the command."><Textarea rows={2} value={f.failureResponse} onChange={(e) => set('failureResponse', e.target.value)} className="font-mono text-[12.5px]" /></Field>
             <Field label="Success response pattern (regex)" required error={errors.successPattern} hint={f.successPattern ? (sampleOk ? '✓ matches the sample success response' : '✗ does not match the sample success response') : undefined}><Input value={f.successPattern} invalid={!!errors.successPattern} onChange={(e) => set('successPattern', e.target.value)} className="font-mono" placeholder="SET\s*OK" /></Field>
             <Field label="Failure response pattern (regex)" error={errors.failurePattern} hint={f.failurePattern ? (sampleBad ? '✓ matches the sample failure response' : '✗ does not match the sample failure response') : undefined}><Input value={f.failurePattern} invalid={!!errors.failurePattern} onChange={(e) => set('failurePattern', e.target.value)} className="font-mono" placeholder="ERR|FAIL" /></Field>
-            <Field label="Reply timeout (seconds)" required error={errors.timeoutSec}><ChoiceSelect value={f.timeoutSec} invalid={!!errors.timeoutSec} onChange={(v) => set('timeoutSec', Number(v))} options={TIMEOUT_CHOICES} /></Field>
+            <Field label="Reply timeout (seconds)" required error={errors.timeoutSec}><ChoiceSelect value={f.timeoutSec} invalid={!!errors.timeoutSec} onChange={(v) => set('timeoutSec', Number(v))} options={timeouts} /></Field>
           </>
         )}
         </div>

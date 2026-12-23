@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, BarChart3, Boxes, Cpu, LayoutDashboard, ListOrdered, LogOut, MapPin, Menu, MessageSquare, Radio, Send, Settings, 
-  Bell, ChevronDown, Headset, Search, Tags, Terminal, Users, X,
+  Bell, ChevronDown, ListFilter, Search, Tags, Terminal, Users, X,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useRepo } from '../hooks/useData'
@@ -11,7 +11,6 @@ import { can, isAdmin } from '../services/access'
 import { isGatewayOnline } from '../services/gateway'
 import { cn } from '../lib/utils'
 import { visibleTransactions } from '../services/access'
-import { getSettings } from '../services/settings'
 import { Modal } from './ui'
 
 interface NavItem { to: string; label: string; icon: typeof Send; show: boolean; badge?: number }
@@ -77,7 +76,6 @@ export function Layout() {
   const unmatched = admin ? messages.filter((m) => m.direction === 'in' && !m.matched).length : 0
   const alerts = approvals + unmatched
   const home = loc.pathname === '/'
-  const supportMail = getSettings().company.email
 
   const groups: { title: string; items: NavItem[] }[] = [
     {
@@ -105,6 +103,7 @@ export function Layout() {
         { to: '/reports', label: 'Reports', icon: BarChart3, show: can(user, 'reports.view') },
         { to: '/users', label: 'Staff & Users', icon: Users, show: admin },
         { to: '/activity', label: 'Activity Logs', icon: Activity, show: admin },
+        { to: '/dropdowns', label: 'Drop-down Lists', icon: ListFilter, show: admin },
         { to: '/settings', label: 'Settings', icon: Settings, show: admin },
       ],
     },
@@ -144,19 +143,6 @@ export function Layout() {
           )
         })}
       </nav>
-      <div className="border-t border-white/10 p-3">
-        <a href={`mailto:${supportMail}?subject=GPS%20SMS%20Manager%20support`} className="mb-2 flex items-center gap-3 rounded-xl bg-gradient-to-r from-brand-700 to-brand-600 px-3.5 py-2.5 text-white shadow-lg shadow-brand-900/30 transition hover:brightness-110">
-          <Headset className="size-7 shrink-0" />
-          <span className="leading-tight"><span className="block text-[14px] font-bold">Need Help?</span><span className="block text-[12px] text-white/80">Contact Support</span></span>
-        </a>
-        <button onClick={() => { nav('/profile'); setOpen(false) }} className="flex w-full items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-2 text-left transition hover:bg-white/10">
-          <Avatar name={user.name} size={36} />
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-[13px] font-semibold text-white">{user.name}</span>
-            <span className="block truncate text-[11px] text-slate-400">{admin ? 'Super Admin' : user.designation || 'Staff'}</span>
-          </span>
-        </button>
-      </div>
     </div>
   )
 

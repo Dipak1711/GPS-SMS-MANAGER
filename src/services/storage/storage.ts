@@ -18,10 +18,11 @@ export type CollectionName =
   | 'activity_logs'
   | 'app_settings'
   | 'sim_jobs'
+  | 'dropdown_items'
 
 export const ALL_COLLECTIONS: CollectionName[] = [
   'users', 'gps_brands', 'gps_models', 'gps_devices', 'command_templates', 'sms_queue',
-  'sms_logs', 'conversations', 'gateway', 'activity_logs', 'app_settings', 'sim_jobs',
+  'sms_logs', 'conversations', 'gateway', 'activity_logs', 'app_settings', 'sim_jobs', 'dropdown_items',
 ]
 
 export class StorageError extends Error {

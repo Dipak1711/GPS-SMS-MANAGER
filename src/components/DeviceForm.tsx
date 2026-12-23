@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTextOptions } from '../hooks/useOptions'
 import { useApp } from '../context/AppContext'
 import { useRepo } from '../hooks/useData'
 import { db } from '../services/storage/db'
@@ -15,6 +16,7 @@ const empty = (): DeviceInput => ({
 
 export function DeviceForm({ device, onClose, onSaved }: { device?: GpsDevice | null; onClose: () => void; onSaved?: (d: GpsDevice) => void }) {
   const { user, toast } = useApp()
+  const customers = useTextOptions('customers')
   const brands = useRepo(db.brands)
   const models = useRepo(db.models)
   const users = useRepo(db.users)
@@ -66,7 +68,7 @@ export function DeviceForm({ device, onClose, onSaved }: { device?: GpsDevice | 
         </Field>
         <Field label="SIM / device mobile number" required error={errors.mobile} hint="Indian mobile number, e.g. 9000100010"><Input value={f.mobile} invalid={!!errors.mobile} onChange={(e) => set('mobile', e.target.value)} placeholder="+91 90001 00010" /></Field>
         <Field label="Vehicle number" required error={errors.vehicleNumber}><Input value={f.vehicleNumber} invalid={!!errors.vehicleNumber} onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())} placeholder="MH12AB1234" /></Field>
-        <Field label="Customer name" required error={errors.customerName}><Combo value={f.customerName} invalid={!!errors.customerName} onChange={(v) => set('customerName', v)} suggestions={[...new Set(db.devices.list().map((d) => d.customerName).filter(Boolean))]} placeholder="Select existing or type new customer" /></Field>
+        <Field label="Customer name" required error={errors.customerName}><Combo value={f.customerName} invalid={!!errors.customerName} onChange={(v) => set('customerName', v)} suggestions={customers} placeholder="Select existing or type new customer" /></Field>
         <Field label="Installation date" required error={errors.installationDate}><Input type="date" value={f.installationDate} invalid={!!errors.installationDate} onChange={(e) => set('installationDate', e.target.value)} /></Field>
         <Field label="Device status" required>
           <Select value={f.status} onChange={(e) => set('status', e.target.value as DeviceInput['status'])}>

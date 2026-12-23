@@ -1,6 +1,7 @@
 import { backupRawData, notifyAll, readMeta, STORAGE_VERSION } from './storage/storage'
 import { db } from './storage/db'
 import { seedDemoData } from './storage/seed'
+import { seedDropdowns } from './storage/dropdownSeed'
 import { logActivity } from './activity'
 
 /** Safe initialisation: seeds only on first run (or after an incompatible storage version). */
@@ -16,6 +17,7 @@ export async function initStorage(): Promise<void> {
     await seedDemoData() // corrupted / partially cleared storage
   } else {
     cleanLegacyLabels()
+    seedDropdowns() // data created before the drop-down lists existed
   }
 }
 
