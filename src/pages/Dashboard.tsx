@@ -218,21 +218,22 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:min-h-[255px] xl:flex-1 xl:grid-cols-[1.05fr_1fr_0.95fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:min-h-[255px] xl:flex-1 xl:grid-cols-[1.2fr_1fr_0.95fr]">
         <Panel className="lg:col-span-2 xl:col-span-1" title="Recent SMS Activity" icon={<MessageSquareText />} action={<ViewLink to="/queue">View All</ViewLink>}>
           {recent.length === 0 ? <EmptyState title="No SMS activity yet" message="Send your first command from Send SMS." /> : (
             <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full text-left text-[13px]">
-                <thead><tr className="bg-slate-50 text-[13px] font-semibold text-slate-600">{['Status', 'Device', 'Command', 'Time'].map((h) => <th key={h} className="px-2 py-2 font-semibold first:rounded-l-lg first:pl-3 last:rounded-r-lg">{h}</th>)}</tr></thead>
+              <table className="w-full table-fixed text-left text-[12.5px]">
+                <colgroup><col className="w-[84px]" /><col /><col /><col className="w-[72px]" /></colgroup>
+                <thead><tr className="bg-slate-50 text-[13px] font-semibold text-slate-600">{['Status', 'Device', 'Command', 'Time'].map((h) => <th key={h} className="px-1.5 py-2 font-semibold first:rounded-l-lg first:pl-3 last:rounded-r-lg">{h}</th>)}</tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {recent.map((t) => {
                     const p = PILL[outcome(t)]
                     return (
                       <tr key={t.id} className="cursor-pointer transition hover:bg-slate-50" onClick={() => setOpenTx(t.id)}>
-                        <td className="py-1.5 pl-3 pr-2"><span className={cn('inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold', p.cls)}>{p.label}</span></td>
-                        <td className="max-w-[110px] truncate px-2 py-1.5 text-slate-700" title={t.deviceName}>{t.deviceName}</td>
-                        <td className="max-w-[120px] truncate px-2 py-1.5 text-slate-800" title={t.commandName}>{t.commandName}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 text-slate-600">{clock(t.updatedAt)}</td>
+                        <td className="py-1.5 pl-3 pr-2"><span className={cn('inline-block rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold', p.cls)}>{p.label}</span></td>
+                        <td className="truncate px-1.5 py-1.5 text-slate-700" title={t.deviceName}>{t.deviceName}</td>
+                        <td className="truncate px-1.5 py-1.5 text-slate-800" title={t.commandName}>{t.commandName}</td>
+                        <td className="whitespace-nowrap px-1.5 py-1.5 text-slate-600">{clock(t.updatedAt)}</td>
                       </tr>
                     )
                   })}
